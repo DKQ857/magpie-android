@@ -1,0 +1,21 @@
+# the upstream clone the build scripts make
+.upstream/
+
+# gradle / android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+captures/
+.cxx/
+
+# the bound core: build it with scripts/build-core
+android-app/app/libs/*.aar
+android-app/app/libs/*-sources.jar
+
+# ide
+.idea/
+*.iml
+.vscode/
+.DS_Store

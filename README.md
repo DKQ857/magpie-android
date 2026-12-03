@@ -1,0 +1,102 @@
+# magpie for Android
+
+把 [magpie](https://github.com/yetone/magpie) 搬到安卓上：**同一个 Go 核心，跑在 App 进程里**——`127.0.0.1:3425` 上的网关，`127.0.0.1:3430` 上的网页界面，用 WebView 打开。
+
+> 这是 magpie 的安卓移植版，基于官方源码 v0.1.5475（MIT）。上游仓库：[yetone/magpie](https://github.com/yetone/magpie)。
+
+## 为什么不是"再打一个二进制"
+
+安卓 10 起，App 私有目录里的文件不能执行（W^X），`magpie` 可执行文件放进 APK 也跑不起来。所以这里是另一条路：
+
+```
+┌────────────────────────── App 进程 ──────────────────────────┐
+│  MainActivity (WebView)  ── HTTP ──►  127.0.0.1:3430 网页    │
+│                                        │                     │
+│                                        ▼                     │
+│  magpiecore.aar (gomobile)  ──►  Go: 网关 127.0.0.1:3425     │
+│                                   providers / 路由 / 用量     │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- `mobile/magpiecore`：Go 侧的桥。设好 `HOME`/XDG 到 App 私有目录，然后调用上游 `gui.StartWeb()`——就是 `magpie web` 启动的那一套（网关 + 网页 + 登录 key），返回带 `?k=` 的链接。
+- `android-app`：Java 写的壳。WebView 打开那条链接，前台服务把进程留住，通知栏显示"网关在 127.0.0.1:3425 上运行"。
+
+## 能用的
+
+- Providers：添加、编辑、登录订阅、key、模型列表
+- 网关本身：OpenAI Chat / Responses、Anthropic Messages、Gemini 四种协议互转，流式与工具调用都在
+- 路由组、限额、用量统计、会话记录、方案（Profiles）、设置项
+- 隐私脱敏、备份、WebDAV 同步这类纯 Go 的功能
+
+## 不能用的（安卓没有的东西）
+
+| 上游功能 | 安卓上的情况 |
+| --- | --- |
+| Agents 页（改 Claude Code / Codex 等 90 多个 CLI 的配置） | 手机上没装这些 CLI，页面里是空的 |
+| 插件（跑 node / bun / 后端起进程） | 安卓不允许 App 起子进程，装了也跑不起来 |
+| 菜单栏 / 托盘 / 窗口控制、打开文件夹、系统钥匙串 | 没有；网页版本来就以 `webHost` 的空实现跑 |
+| 自动更新、开机自启 | 没有；用系统安装包更新 |
+
+一句话：**它是一个能被手机里别的 App 调用的本机 AI 网关 + 管理界面**，不是一个能在手机上跑 Claude Code 的东西。
+
+## 构建
+
+需要：Go 1.27+、Android NDK r28、JDK 17+、Android SDK Platform 34、Gradle 8.9（用仓库里的 wrapper 也行）。
+
+```powershell
+# 1. 把上游源码取下来，套上桥接包，绑定成 AAR
+./scripts/build-core.ps1            # 或 ./scripts/build-core.sh
+
+# 2. 打出 APK
+./scripts/build-app.ps1             # 或 ./scripts/build-app.sh
+
+# 产物
+# android-app/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`build-core` 会做这几件事（脚本里都有）：
+
+```sh
+git clone --depth 1 --branch v0.1.5475 https://github.com/yetone/magpie upstream
+cp -r mobile/magpiecore upstream/mobile/
+cd upstream && go get -tool golang.org/x/mobile/cmd/gobind
+gomobile bind -target=android/arm64 -androidapi 24 -javapkg=aiusemagpie \
+  -tags nogui -ldflags "-s -w" \
+  -o ../android-app/app/libs/magpiecore.aar \
+  github.com/yetone/magpie/mobile/magpiecore
+```
+
+两个关键点：
+
+- `-tags nogui`：上游在 `GOOS=android` 时本来就加这个 tag，跳过 Wails/GTK，只留网页界面与 CLI。不加会把 Wails 编进来。
+- `-javapkg=aiusemagpie`：gomobile 遇到带点的包名会拆错参数，这里用不带点的，Java 侧就是 `aiusemagpie.magpiecore.Magpiecore`。
+
+## 目录
+
+```
+mobile/magpiecore/      Go 桥：Init(home, cache) / Start(addr, key) / Stop()
+android-app/
+  app/src/main/java/ai/usemagpie/android/
+    MainActivity.java    WebView + 启动轮询 + 故障页
+    Core.java            Go 核心的单例、网页 key、启动线程
+    GatewayService.java  前台服务、通知
+  app/src/main/res/xml/network_security_config.xml  只给 127.0.0.1 放行明文
+scripts/                构建脚本
+docs/how-it-works.md    细节与坑
+```
+
+## 使用
+
+装好后打开 App，第一次启动会在 App 私有目录下建 `~/.config/magpie` 并起网关。在 **Providers** 里加模型，然后让手机里支持自定义 base URL 的 App 指向：
+
+```
+OpenAI 兼容： http://127.0.0.1:3425/v1      key 随便填，magpie 自己认
+Anthropic：  http://127.0.0.1:3425
+Gemini：     http://127.0.0.1:3425
+```
+
+网页的登录 key 存在 App 的 SharedPreferences 里（`MAGPIE_WEB_KEY`），重启后同一个 WebView 不用重新登录。想让别的设备访问，得在设置里另开，并注意这个页面是能改 magpie、看见所有 key 的——别开在公网上。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。上游版权归 [yetone](https://github.com/yetone)。改动清单见 [NOTICE.md](NOTICE.md)。
