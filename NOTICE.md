@@ -4,7 +4,7 @@ This repository is an **Android port of [magpie](https://github.com/yetone/magpi
 Copyright (c) yetone and released under the MIT License (see `LICENSE`).
 
 It does not vendor the upstream tree. `scripts/build-core` clones upstream at the release tag
-this port was cut from (`v0.1.5475`) and binds it with gomobile; everything outside `mobile/` and
+this port was cut from (`v0.1.5507`) and binds it with gomobile; everything outside `mobile/` and
 `android-app/` at build time is upstream's, unchanged.
 
 ## What this port adds

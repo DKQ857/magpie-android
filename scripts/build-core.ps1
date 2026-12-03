@@ -1,11 +1,11 @@
-# Builds magpiecore.aar: upstream magpie v0.1.5475 + mobile/magpiecore, bound
+# Builds magpiecore.aar: upstream magpie v0.1.5507 + mobile/magpiecore, bound
 # for Android with gomobile.
 #
 # Needs: Go 1.27+ (with `go install golang.org/x/mobile/cmd/gomobile@latest`
 # done once), Android NDK (ANDROID_NDK_HOME), JDK 17+ for gobind's javac.
 
 param(
-    [string]$Version = "v0.1.5475",
+    [string]$Version = "v0.1.5507",
     [string]$Upstream = "https://github.com/yetone/magpie",
     [string]$Target = "android/arm64",
     [string]$Out = "android-app/app/libs/magpiecore.aar"

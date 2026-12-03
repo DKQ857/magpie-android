@@ -17,6 +17,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sync"
@@ -28,6 +29,7 @@ import (
 	"github.com/yetone/magpie/internal/notices"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/sessions"
+	"github.com/yetone/magpie/internal/settings"
 
 	// the built-in plugins, registered with the runtime (internal/pluginrt)
 	_ "github.com/yetone/magpie/plugins/all"
@@ -135,6 +137,13 @@ func Start(addr, key string) (string, error) {
 		}
 	}
 	gateway.Version = Version
+	// The desktop updater replaces the binary magpie runs from and restarts
+	// it. On Android the Go code sits in libgojni.so inside the APK: there is
+	// no binary to replace, and the check would only paint the header's Update
+	// pill over a download that can never land. The app asks this
+	// repository's releases itself (AppUpdate.java), so the page's own one is
+	// told to stay quiet.
+	quietUpdater()
 	netproxy.Install()
 	// plugin hosts are processes (`node`, `bun`, an agent's backend), each
 	// reaped as it ends, as `magpie web` does in a container
@@ -146,6 +155,19 @@ func Start(addr, key string) (string, error) {
 	web = w
 	started = true
 	return w.Link, nil
+}
+
+// quietUpdater turns off the page's own update check, once.
+func quietUpdater() {
+	s := settings.Load()
+	if s.NoAutoUpdate && s.NoUpdatePill {
+		return
+	}
+	s.NoAutoUpdate = true
+	s.NoUpdatePill = true
+	if err := settings.Save(s); err != nil {
+		log.Printf("magpiecore: settings: %v", err)
+	}
 }
 
 // Stop closes the page and the gateway, saving what the gateway keeps

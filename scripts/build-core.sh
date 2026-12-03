@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds magpiecore.aar: upstream magpie v0.1.5475 + mobile/magpiecore, bound
+# Builds magpiecore.aar: upstream magpie v0.1.5507 + mobile/magpiecore, bound
 # for Android with gomobile.
 #
 # Needs: Go 1.27+ (with `go install golang.org/x/mobile/cmd/gomobile@latest`
@@ -7,7 +7,7 @@
 
 set -eu
 
-VERSION="${VERSION:-v0.1.5475}"
+VERSION="${VERSION:-v0.1.5507}"
 UPSTREAM="${UPSTREAM:-https://github.com/yetone/magpie}"
 TARGET="${TARGET:-android/arm64}"
 OUT="${OUT:-android-app/app/libs/magpiecore.aar}"

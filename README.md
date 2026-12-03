@@ -2,7 +2,7 @@
 
 把 [magpie](https://github.com/yetone/magpie) 搬到安卓上：**同一个 Go 核心，跑在 App 进程里**——`127.0.0.1:3425` 上的网关，`127.0.0.1:3430` 上的网页界面，用 WebView 打开。
 
-> 这是 magpie 的安卓移植版，基于官方源码 v0.1.5475（MIT）。上游仓库：[yetone/magpie](https://github.com/yetone/magpie)。国内镜像：[gitee.com/authdkq/magpie](https://gitee.com/authdkq/magpie)。
+> 这是 magpie 的安卓移植版，基于官方源码 v0.1.5507（MIT）。上游仓库：[yetone/magpie](https://github.com/yetone/magpie)。国内镜像：[gitee.com/authdkq/magpie-android](https://gitee.com/authdkq/magpie-android)。
 
 <p align="center">
   <img src="docs/screenshots/providers.png" width="250">
@@ -15,9 +15,19 @@
 ## 下载
 
 - GitHub：[Releases](https://github.com/DKQ857/magpie-android/releases)
-- Gitee（国内）：[Releases](https://gitee.com/authdkq/magpie/releases)
+- Gitee（国内）：[Releases](https://gitee.com/authdkq/magpie-android/releases)
 
-两边都是同一个 `magpie-android-0.1.5475-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+两边都是同一个 `magpie-android-0.1.5507-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+
+## 应用内检测更新
+
+App 自己会看新版本，**先查 Gitee、查不到才去 GitHub**——国内直连 `api.github.com` 经常几分钟不动。
+
+- 启动时查一次，之后六小时内不重复查（避免每次切前台都发请求）。
+- 发现更高版本就弹窗，显示版本号、更新内容和包大小，点了才下载；下载完交给系统 `PackageInstaller`，最后一步"安装"由你在系统弹窗里点。
+- 侧载的 App 没有 `INSTALL_PACKAGES` 权限，**不可能静默安装**，这是安卓的硬限制，不是没做。首次还要给一次"允许安装未知来源"。
+- 只认名字带 `arm64` 且以 `.apk` 结尾的资产，防止把源码包当安装包下下来。
+- 网页里那个 `↑ 更新` 胶囊是上游给桌面版用的（下载对应平台包、替换自身），安卓上没法用，所以移植版启动时把它关掉了。
 
 ## 为什么不是"再打一个二进制"
 
@@ -72,7 +82,7 @@
 `build-core` 会做这几件事（脚本里都有）：
 
 ```sh
-git clone --depth 1 --branch v0.1.5475 https://github.com/yetone/magpie upstream
+git clone --depth 1 --branch v0.1.5507 https://github.com/yetone/magpie upstream
 cp -r mobile/magpiecore upstream/mobile/
 cd upstream && go get -tool golang.org/x/mobile/cmd/gobind
 gomobile bind -target=android/arm64 -androidapi 24 -javapkg=aiusemagpie \

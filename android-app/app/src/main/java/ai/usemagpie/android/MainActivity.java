@@ -126,6 +126,9 @@ public class MainActivity extends Activity {
         if (!TextUtils.equals(link, web.getUrl())) {
             web.loadUrl(link);
         }
+        // once the page is up, ask our releases whether this build is the
+        // newest; it returns at once when it checked less than six hours ago
+        AppUpdate.check(this);
     }
 
     private void showTrouble(Throwable e) {

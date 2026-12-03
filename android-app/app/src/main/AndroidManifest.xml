@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- the app installs its own newer APK through PackageInstaller; the
+         system still asks the user to confirm every one -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -40,5 +43,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="本机 AI 网关（magpie）请 agent 使用" />
         </service>
+
+        <!-- PackageInstaller sends the install dialog and its outcome here,
+             from the system's own uid, so it has to be exported -->
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="true" />
     </application>
 </manifest>
