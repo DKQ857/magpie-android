@@ -102,15 +102,42 @@ docs/how-it-works.md    细节与坑
 
 ## 使用
 
-装好后打开 App，第一次启动会在 App 私有目录下建 `~/.config/magpie` 并起网关。在 **Providers** 里加模型，然后让手机里支持自定义 base URL 的 App 指向：
+装好后打开 App，第一次启动会在 App 私有目录下建 `~/.config/magpie` 并起网关。在 **Providers** 里加模型，然后让手机里支持自定义 base URL 的 App 指向它。
 
-```
-OpenAI 兼容： http://127.0.0.1:3425/v1      key 随便填，magpie 自己认
-Anthropic：  http://127.0.0.1:3425
-Gemini：     http://127.0.0.1:3425
+网关的四个入口（都在 `127.0.0.1:3425`）：
+
+| 协议 | base URL | 实际路径 |
+| --- | --- | --- |
+| OpenAI Chat | `http://127.0.0.1:3425/v1` | `/v1/chat/completions` |
+| OpenAI Responses | `http://127.0.0.1:3425/v1` | `/v1/responses` |
+| Anthropic Messages | `http://127.0.0.1:3425` | `/v1/messages` |
+| Gemini | `http://127.0.0.1:3425` | `/v1beta/models/{model}:generateContent` |
+
+key 随便填——网关不校验，真正用的是你在 Providers 里配的那份凭据。模型名填 `GET /v1/models` 列出来的那些。
+
+### 接别的 App 时最容易踩的坑：明文 HTTP
+
+`targetSdk >= 28` 的安卓 App 默认禁止 http，报 `CLEARTEXT communication to 127.0.0.1 not permitted`。回环地址也不例外。如果你的 App 要连它，manifest / 网络安全配置里得放行：
+
+```xml
+<!-- res/xml/network_security_config.xml，manifest 的 application 上引用它 -->
+<network-security-config>
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">127.0.0.1</domain>
+    <domain includeSubdomains="false">localhost</domain>
+  </domain-config>
+</network-security-config>
 ```
 
-网页的登录 key 存在 App 的 SharedPreferences 里（`MAGPIE_WEB_KEY`），重启后同一个 WebView 不用重新登录。想让别的设备访问，得在设置里另开，并注意这个页面是能改 magpie、看见所有 key 的——别开在公网上。
+要是 App 里用的是 OkHttp / Ktor，这就是全部；用官方 OpenAI/Anthropic SDK 的话，把 base URL 覆盖成上面那张表里的值即可。
+
+### 想让别的设备用同一个池子
+
+`127.0.0.1` 是每台设备各自的，另一台手机填这个地址连的是它自己。真要多设备共用一台机器的池子，得让网关离开回环——上游用 `MAGPIE_ADDR=0.0.0.0:3425`，安卓壳目前写死回环，没开这个口子。而且网关**不校验 key**，开到局域网上等于同网段谁都能白用你的订阅，校园网/公共 Wi-Fi 尤其别这么做。
+
+推荐的做法是每台手机各装一个（同一个 APK），各自登各自的。
+
+网页的登录 key 存在 App 的 SharedPreferences 里（`MAGPIE_WEB_KEY`），重启后同一个 WebView 不用重新登录。
 
 ## 许可
 
