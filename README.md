@@ -17,7 +17,17 @@
 - GitHub：[Releases](https://github.com/DKQ857/magpie-android/releases)
 - Gitee（国内）：[Releases](https://gitee.com/authdkq/magpie-android/releases)
 
-两边都是同一个 `magpie-android-0.1.5507-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+两边都是同一个 `magpie-android-0.1.5508-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+
+## 切到后台还在服务
+
+网关跑在 App 进程里，而 App 一进后台就会被安卓冻结——冻结的进程不处理任何请求，别的 App 打 `127.0.0.1:3425` 只能干等。这个版本为此做了三件事：
+
+- **前台服务常驻**（`GatewayService`，`foregroundServiceType="specialUse"`）：有前台服务，进程才不会被当成"缓存进程"冻住。通知栏那条"网关在 127.0.0.1:3425 上运行"就是它，别划掉。
+- **窗口没了网关还在**：划掉最近任务、按返回退出，只销毁 WebView，不停服务。要停就去点通知上的「停止」——这是唯一的开关。
+- **申请电池优化白名单**：首次进页面会问一次"让网关在后台活着"，跳到系统页把 magpie 设为不受限制。
+
+vivo / iQOO / 小米 / OPPO 还有各自更狠的一层，安装后要手动开：设置 › 电池 › 后台高耗电 里允许 magpie，设置 › 应用管理 › 权限管理 › 自启动 里打开 magpie。不开关掉，息屏十几分钟后照样会被厂商冻结。
 
 ## 应用内检测更新
 

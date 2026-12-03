@@ -19,8 +19,11 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/gateway"
@@ -43,7 +46,7 @@ var thirdParty string
 
 // Version is what the page shows as magpie's version. The Android port's
 // own code is in this repository, so it is the release it was cut from.
-const Version = "0.1.5475-android"
+const Version = "0.1.5507"
 
 var (
 	mu      sync.Mutex
@@ -117,9 +120,15 @@ func Init(home, cache string) error {
 // WebView that was signed in before is still signed in after a restart.
 // "" makes a new one for this run.
 //
+// bun is MAGPIE_BUN, the Bun that plugins run on; "" leaves magpie to find
+// or download one itself. The app passes the copy it ships as a native
+// library (see pluginBun below): magpie's own download lands in the cache
+// folder, which Android 10 and later won't execute, so every plugin would
+// die on "fork/exec …/magpie-bun: permission denied".
+//
 // Start is safe to call again: a page already running answers with its
 // link and starts nothing twice.
-func Start(addr, key string) (string, error) {
+func Start(addr, key, bun string) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	if !inited {
@@ -137,6 +146,7 @@ func Start(addr, key string) (string, error) {
 		}
 	}
 	gateway.Version = Version
+	pluginBun(bun)
 	// The desktop updater replaces the binary magpie runs from and restarts
 	// it. On Android the Go code sits in libgojni.so inside the APK: there is
 	// no binary to replace, and the check would only paint the header's Update
@@ -155,6 +165,47 @@ func Start(addr, key string) (string, error) {
 	web = w
 	started = true
 	return w.Link, nil
+}
+
+// pluginBun makes bun the Bun plugins run on, and says in the log whether
+// it can start at all.
+//
+// Android mounts an app's data folder no-exec, so the Bun magpie downloads
+// there (`$HOME/.cache/magpie/bun/<v>/magpie-bun`) can be written but never
+// run: `fork/exec …: permission denied`. The one folder an app may run a
+// file from is its native library folder, so the app ships Bun as
+// libbun.so in the APK (scripts/fetch-bun.ps1 puts it there) and hands the
+// extracted path in here. Upstream's Android build of Bun is a normal
+// bionic binary — /system/bin/linker64, libc.so — which is exactly what
+// this process is.
+//
+// MAGPIE_BUN is what magpie's plugin package reads first everywhere (Bun,
+// hostBun, inUseLocked, HasBun), so this one variable is the whole switch:
+// with it set magpie neither downloads a Bun nor compares versions.
+func pluginBun(bun string) {
+	if bun == "" {
+		return
+	}
+	if fi, err := os.Stat(bun); err != nil || fi.IsDir() {
+		log.Printf("magpiecore: plugins: %s is not there (%v), leaving Bun to magpie", bun, err)
+		return
+	}
+	if err := os.Setenv("MAGPIE_BUN", bun); err != nil {
+		log.Printf("magpiecore: plugins: MAGPIE_BUN: %v", err)
+		return
+	}
+	// Said once, slowly, off the start path: the page shouldn't wait on a
+	// Bun starting, but a logcat line is how this gets checked on a phone.
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, bun, "--version").Output()
+		if err != nil {
+			log.Printf("magpiecore: plugins: %s won't start: %v", bun, err)
+			return
+		}
+		log.Printf("magpiecore: plugins: Bun %s at %s", strings.TrimSpace(string(out)), bun)
+	}()
 }
 
 // quietUpdater turns off the page's own update check, once.

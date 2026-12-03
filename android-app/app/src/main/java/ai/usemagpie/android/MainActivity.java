@@ -6,12 +6,15 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -129,6 +132,48 @@ public class MainActivity extends Activity {
         // once the page is up, ask our releases whether this build is the
         // newest; it returns at once when it checked less than six hours ago
         AppUpdate.check(this);
+        askToStay();
+    }
+
+    /**
+     * Asks once to be left out of battery optimisation.
+     *
+     * The gateway answers agents on this phone, not the screen: Android
+     * freezes a backgrounded app (and a frozen process answers nothing), and
+     * the phone's own battery manager is stricter still. A foreground
+     * service is what keeps the process out of that freeze; this exemption
+     * is what keeps it out of the vendor's deeper one.
+     */
+    private void askToStay() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return;
+        }
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power == null || power.isIgnoringBatteryOptimizations(getPackageName())) {
+            return;
+        }
+        SharedPreferences prefs = getSharedPreferences("magpie", MODE_PRIVATE);
+        if (prefs.getBoolean("battery-asked", false)) {
+            return;
+        }
+        prefs.edit().putBoolean("battery-asked", true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("让网关在后台活着")
+                .setMessage("安卓会在切后台、息屏一阵之后冻结应用。冻结的进程不处理任何请求，别的 App 打 127.0.0.1:3425 就会一直等。\n\n"
+                        + "下一步在系统里允许 magpie「不受电池优化限制」。vivo / iQOO 还要自己再开两个开关：设置 › 电池 › 后台高耗电 里允许 magpie，设置 › 应用管理 › 权限管理 › 自启动 里打开 magpie。")
+                .setPositiveButton("去设置", (d, w) -> {
+                    Intent ask = new Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName()));
+                    try {
+                        startActivity(ask);
+                    } catch (ActivityNotFoundException e) {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    }
+                })
+                .setNegativeButton("以后", null)
+                .show();
     }
 
     private void showTrouble(Throwable e) {
@@ -209,7 +254,11 @@ public class MainActivity extends Activity {
                 web.destroy();
                 web = null;
             }
-            stopService(new Intent(this, GatewayService.class)); // its onDestroy drains
+            // The gateway is not the window's: an agent that sends to
+            // 127.0.0.1:3425 keeps being served after the task is swiped
+            // away, and the notification's own "停止" is what ends it.
+            // Stopping it here is what used to leave a phone whose window
+            // was gone with a gateway that never came back.
         }
         super.onDestroy();
     }

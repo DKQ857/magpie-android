@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.io.File;
 import java.security.SecureRandom;
 
 import aiusemagpie.magpiecore.Magpiecore;
@@ -60,6 +61,15 @@ public final class Core {
         return ready;
     }
 
+    /** Where agents on this phone point: http://127.0.0.1:3425, "" while nothing serves. */
+    public static String gateway() {
+        try {
+            return ready ? Magpiecore.gatewayURL() : "";
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     /** Starts the core if it isn't running; returns at once. */
     public static void startAsync(final Context context) {
         synchronized (LOCK) {
@@ -95,7 +105,7 @@ public final class Core {
         try {
             Magpiecore.init(context.getFilesDir().getAbsolutePath(),
                     context.getCacheDir().getAbsolutePath());
-            result = Magpiecore.start("127.0.0.1:3430", webKey(context));
+            result = Magpiecore.start("127.0.0.1:3430", webKey(context), bun(context));
             Log.i(TAG, "page " + result + " · gateway " + Magpiecore.gatewayURL());
         } catch (Throwable e) {
             problem = e;
@@ -108,6 +118,27 @@ public final class Core {
             ready = result != null;
             LOCK.notifyAll();
         }
+    }
+
+    /**
+     * The Bun plugins run on, as the copy this APK ships: a native library,
+     * which is the one folder Android 10 and later lets an app execute from.
+     * magpie's own download goes to the cache folder, where execve is
+     * refused, so without this every plugin install ends in "permission
+     * denied". "" when the build carries no Bun: magpie then does what it
+     * does on a desktop, and plugins stay unavailable.
+     */
+    private static String bun(Context context) {
+        try {
+            File lib = new File(context.getApplicationInfo().nativeLibraryDir, "libbun.so");
+            if (lib.isFile()) {
+                Log.i(TAG, "plugins: Bun at " + lib);
+                return lib.getAbsolutePath();
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "plugins: no Bun in this build", e);
+        }
+        return "";
     }
 
     /**
