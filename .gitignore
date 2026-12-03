@@ -14,6 +14,9 @@ captures/
 android-app/app/libs/*.aar
 android-app/app/libs/*-sources.jar
 
+# Bun, 86 MB, taken from the URL in the README and renamed to libbun.so
+android-app/app/src/main/jniLibs/arm64-v8a/libbun.so
+
 # ide
 .idea/
 *.iml

@@ -17,13 +17,16 @@
 - GitHub：[Releases](https://github.com/DKQ857/magpie-android/releases)
 - Gitee（国内）：[Releases](https://gitee.com/authdkq/magpie-android/releases)
 
-两边都是同一个 `magpie-android-0.1.5509-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+两边都是同一个 `magpie-android-0.1.5511-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 79 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+
+这一版把 **Bun 1.4.2 一起打进了 APK**（`libbun.so`，86 MB，装完占 ~190 MB 存储）——不这样的话插件一装就报 `bun: permission denied`，因为安卓 10 起 App 私有目录里的文件不许执行。打进 native 库目录是唯一能执行的位置。
 
 ## 数据在哪，更新会不会冲掉
 
 magpie 的全部数据在 App 私有目录里，`HOME` 就是 `/data/data/ai.usemagpie.android/files`：
 
-- 供应商、路由、网关设置：`files/.config/magpie/settings.json`
+- 供应商：`files/.config/magpie/providers.json`，装插件带进来的供应商在 `plugin-providers.json`
+- 路由、网关设置：`files/.config/magpie/settings.json`
 - 用量、会话记录：`files/.local/state/`
 - 网页的 key：App 的 SharedPreferences（`web-key`）
 
@@ -35,7 +38,7 @@ magpie 的全部数据在 App 私有目录里，`HOME` 就是 `/data/data/ai.use
 - **更新前快照**：应用内点"下载并安装"时，先把当前数据同步打一份再交给安装器。
 - **多一份能在卸载后活下来的**：Android 10 及以上，同一份 zip 还会写进 `Download/magpie/`，那是个用户可见目录，卸载也留着。
 
-如果启动时发现 `settings.json` 根本不存在了，会先把最新快照解回去再启动 core。想手动翻备份，去文件管理器的 `Download/magpie/` 看；找回某个供应商配置就是解开 zip 取里面的 `.config/magpie/settings.json`。
+如果启动时发现数据整个不见了（`providers.json` 和 `settings.json` 都没有，或者都只剩几个字节），会先把最新快照解回去再启动 core。想手动翻备份，去文件管理器的 `Download/magpie/` 看；找回某个供应商配置就是解开 zip 取里面的 `.config/magpie/providers.json`。
 
 ## 切到后台还在服务
 
@@ -46,6 +49,8 @@ magpie 的全部数据在 App 私有目录里，`HOME` 就是 `/data/data/ai.use
 - **申请电池优化白名单**：首次进页面会问一次"让网关在后台活着"，跳到系统页把 magpie 设为不受限制。
 
 vivo / iQOO / 小米 / OPPO 还有各自更狠的一层，安装后要手动开：设置 › 电池 › 后台高耗电 里允许 magpie，设置 › 应用管理 › 权限管理 › 自启动 里打开 magpie。不开关掉，息屏十几分钟后照样会被厂商冻结。
+
+**有一件事绕不过去**：在最近任务里把 magpie 的卡片划掉，国内 ROM（vivo 实测）会直接 kill 进程，连前台服务和 `START_STICKY` 都救不回来——这是 ROM 的"一键清理"，不是 App 的开关。想让网关一直在，就别划掉它；真要停，点通知上的「停止」。按返回键退出窗口、按 Home 回到桌面都不影响，网关照常在 3425 上应答。
 
 ## 应用内检测更新
 
@@ -81,15 +86,16 @@ App 自己会看新版本，**先查 Gitee、查不到才去 GitHub**——国�
 - 网关本身：OpenAI Chat / Responses、Anthropic Messages、Gemini 四种协议互转，流式与工具调用都在
 - 路由组、限额、用量统计、会话记录、方案（Profiles）、设置项
 - 隐私脱敏、备份、WebDAV 同步这类纯 Go 的功能
+- **插件（npm / bun 那类）**：APK 里带 Bun 1.4.2，跑在 App 进程里，`bun add` 能真的把包装下来。实测 `@magpie-community/opencode-workbuddy-auth` 9 秒装好，供应商直接出现在列表里
 
 ## 不能用的（安卓没有的东西）
 
 | 上游功能 | 安卓上的情况 |
 | --- | --- |
 | Agents 页（改 Claude Code / Codex 等 90 多个 CLI 的配置） | 手机上没装这些 CLI，页面里是空的 |
-| 插件（跑 node / bun / 后端起进程） | 安卓不允许 App 起子进程，装了也跑不起来 |
+| 插件里的原生依赖（编译 C++ 扩展、下载预编译 .node） | 能下载能解包，但 `node-gyp` 这类要整个 NDK 工具链，没戏 |
 | 菜单栏 / 托盘 / 窗口控制、打开文件夹、系统钥匙串 | 没有；网页版本来就以 `webHost` 的空实现跑 |
-| 自动更新、开机自启 | 没有；用系统安装包更新 |
+| 自动更新、开机自启 | 没有；用应用内检测更新 + 系统安装包 |
 
 一句话：**它是一个能被手机里别的 App 调用的本机 AI 网关 + 管理界面**，不是一个能在手机上跑 Claude Code 的东西。
 
@@ -124,6 +130,8 @@ gomobile bind -target=android/arm64 -androidapi 24 -javapkg=aiusemagpie \
 
 - `-tags nogui`：上游在 `GOOS=android` 时本来就加这个 tag，跳过 Wails/GTK，只留网页界面与 CLI。不加会把 Wails 编进来。
 - `-javapkg=aiusemagpie`：gomobile 遇到带点的包名会拆错参数，这里用不带点的，Java 侧就是 `aiusemagpie.magpiecore.Magpiecore`。
+
+还有一步是可选的：**把 Bun 放进 `android-app/app/src/main/jniLibs/arm64-v8a/libbun.so`**（就是上游 `internal/plugin/bun.go` 里那份 `bun-linux-aarch64-android` 的二进制，SHA-256 `a1c7e298…`，改名即可）。放了，`Core.bun()` 会把它的绝对路径交给 Go 侧设成 `MAGPIE_BUN`，插件就能装；不放，其余功能照旧，插件页会提示没有 Bun。`libbun.so` 体积 86 MB，仓库里不带，按上面的地址自己取。
 
 ## 目录
 

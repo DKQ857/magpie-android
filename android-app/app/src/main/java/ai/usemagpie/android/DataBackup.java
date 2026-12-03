@@ -55,9 +55,28 @@ final class DataBackup {
     private DataBackup() {
     }
 
-    /** The file the providers and every other setting are in. */
-    private static File settings(Context context) {
-        return new File(context.getFilesDir(), ".config/magpie/settings.json");
+    /** Where the providers, routes and other settings are kept. */
+    private static File config(Context context) {
+        return new File(context.getFilesDir(), ".config/magpie");
+    }
+
+    /**
+     * Whether there is anything of the user's to copy or to put back. The
+     * two files that hold it are written by different parts of magpie, and
+     * a phone can well have one and not the other: providers.json is what
+     * the page saves, settings.json what the settings page does.
+     */
+    private static boolean hasData(Context context) {
+        File dir = config(context);
+        return new File(dir, "providers.json").isFile()
+                || new File(dir, "settings.json").isFile();
+    }
+
+    /** Both of them gone: the shape of "the update took them", not "never used". */
+    private static boolean lost(Context context) {
+        File dir = config(context);
+        return new File(dir, "providers.json").length() <= 2
+                && new File(dir, "settings.json").length() <= 2;
     }
 
     /**
@@ -72,7 +91,7 @@ final class DataBackup {
         if (System.currentTimeMillis() - prefs.getLong(KEY_AT, 0) < EVERY) {
             return;
         }
-        if (!settings(context).isFile()) {
+        if (!hasData(context)) {
             return; // nothing to copy yet
         }
         snapshot(context, "daily");
@@ -141,8 +160,7 @@ final class DataBackup {
         if (context == null) {
             return;
         }
-        File settings = settings(context);
-        if (settings.isFile() && settings.length() > 2) {
+        if (!lost(context)) {
             return;
         }
         File external = context.getExternalFilesDir(null);
