@@ -4,6 +4,18 @@
 
 > 这是 magpie 的安卓移植版，基于官方源码 v0.1.5475（MIT）。上游仓库：[yetone/magpie](https://github.com/yetone/magpie)。
 
+<p align="center">
+  <img src="docs/screenshots/providers.png" width="250">
+  <img src="docs/screenshots/router.png" width="250">
+  <img src="docs/screenshots/menu.png" width="250">
+</p>
+
+上面三张是在 **vivo V2203A（Android 14 / arm64-v8a）** 上装好后直接截的：供应商页、实时路由页（网关就写着 `127.0.0.1:3425`）、抽屉菜单。同一台机器上 `GET /v1/models` 拿到 `HTTP/1.0 200`。
+
+## 下载
+
+[Releases](https://github.com/DKQ857/magpie-android/releases) 里有打好的 `magpie-android-0.1.5475-debug.apk`（只含 arm64-v8a，debug 签名，约 100 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装 + 验证指纹/密码，adb 注入的点击过不去。
+
 ## 为什么不是"再打一个二进制"
 
 安卓 10 起，App 私有目录里的文件不能执行（W^X），`magpie` 可执行文件放进 APK 也跑不起来。所以这里是另一条路：
