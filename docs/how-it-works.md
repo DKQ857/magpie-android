@@ -47,6 +47,23 @@ PATH           = <filesDir>/bin     # 桌面登录 shell 借来的 PATH 在这�
 - 通知是常驻的低优先级，`START_STICKY`，系统杀了会重来一次。
 - 用户划掉 App 时 `onDestroy` 停服务、`gui.Web.Close()` 会把网关的闲置会话落盘（上游 `stopServing`），下次启动不用重放整段对话。
 
+## 真机跑起来之后（vivo V2203A / Android 14 / arm64-v8a）
+
+装好打开，日志里第一行就是那条链接：
+
+```
+I magpie : page http://127.0.0.1:3430/?k=ca58… · gateway http://127.0.0.1:3425
+```
+
+实测过的几件事：
+
+- 网关与页面都在 `127.0.0.1` 上监听（`/proc/net/tcp` 里 `0100007F:0D61`、`0100007F:0D66`，都属于 App 的 uid）。
+- 从 App 外面（`adb shell`）向 `127.0.0.1:3425` 发 `GET /v1/models`，回 `HTTP/1.0 200` —— 说明网关不是只在 WebView 里自娱自乐，别的 App 也能调。
+- `GatewayService` 是 `isForeground=true`、通知 channel `gateway` 已经挂上，切到别的页面进程还在（pid 不变）。
+- 网页里的"供应商 / 路由 / 抽屉菜单"都能点，`127.0.0.1:3425` 那条网关地址是网页自己从后端读到的。
+
+一个坑：vivo 侧装会弹"外部来源应用，需身份验证"，`adb shell input tap` 点得中按钮（按下态出来了）但过不了身份验证，必须本人在手机上点"继续安装"再验指纹/密码。装完就正常了，`adb install` 后续更新同一签名也能直接覆盖。
+
 ## gomobile 的两个坑
 
 **1. `-javapkg` 不能带点。** 传 `-javapkg=ai.usemagpie` 时 gomobile 会把参数拆成 `ai` 和 `.usemagpie` 两段传给 gobind，报 `no exported names in the package ".usemagpie"`。用不带点的 `aiusemagpie`，Java 侧就是 `aiusemagpie.magpiecore.Magpiecore`。
