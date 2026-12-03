@@ -42,6 +42,10 @@ public final class AppUpdate {
     private static final String PREFS = "magpie";
     private static final String KEY_CHECKED = "update-checked-at";
     private static final String KEY_SKIPPED = "update-skipped";
+    private static final String KEY_SKIPPED_AT = "update-skipped-at";
+
+    /** "稍后" buys a day, not forever: there is no manual "check now" button to fall back on. */
+    private static final long SNOOZE = 24L * 60 * 60 * 1000;
 
     /** Gitee first: the phone is usually in China, and api.github.com is slow there. */
     private static final String[] FEEDS = {
@@ -113,8 +117,9 @@ public final class AppUpdate {
                 if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
-                if (release.version.equals(prefs.getString(KEY_SKIPPED, null))) {
-                    return; // said no to this one already
+                if (release.version.equals(prefs.getString(KEY_SKIPPED, null))
+                        && System.currentTimeMillis() - prefs.getLong(KEY_SKIPPED_AT, 0) < SNOOZE) {
+                    return; // said "later" to this one today
                 }
                 offer(activity, prefs, release);
             });
@@ -213,7 +218,9 @@ public final class AppUpdate {
                         + "。下载完成后由系统安装，数据不会丢。")
                 .setPositiveButton("下载并安装", (d, w) -> download(activity, release))
                 .setNegativeButton("稍后", (d, w) -> prefs.edit()
-                        .putString(KEY_SKIPPED, release.version).apply())
+                        .putString(KEY_SKIPPED, release.version)
+                        .putLong(KEY_SKIPPED_AT, System.currentTimeMillis())
+                        .apply())
                 .show();
     }
 
