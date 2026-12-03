@@ -74,6 +74,11 @@ public class MainActivity extends Activity {
 
         buildTrouble(); // the starting screen, and the one a failure leaves
 
+        // both before the core reads anything: a start that finds no settings
+        // at all takes the newest copy back, then a copy is refreshed daily
+        DataBackup.restoreIfMissing(this);
+        DataBackup.maybeSnapshot(this);
+
         Core.startAsync(this);
         startGateway();
         waitForCore(0);

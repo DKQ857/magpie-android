@@ -17,7 +17,25 @@
 - GitHub：[Releases](https://github.com/DKQ857/magpie-android/releases)
 - Gitee（国内）：[Releases](https://gitee.com/authdkq/magpie-android/releases)
 
-两边都是同一个 `magpie-android-0.1.5508-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+两边都是同一个 `magpie-android-0.1.5509-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
+
+## 数据在哪，更新会不会冲掉
+
+magpie 的全部数据在 App 私有目录里，`HOME` 就是 `/data/data/ai.usemagpie.android/files`：
+
+- 供应商、路由、网关设置：`files/.config/magpie/settings.json`
+- 用量、会话记录：`files/.local/state/`
+- 网页的 key：App 的 SharedPreferences（`web-key`）
+
+**覆盖安装本身不动这些**：两个包用同一个签名证书（SHA-256 `507ea2f5…`）、`versionCode` 递增，系统走的是升级而不是卸载重装。真正会丢的情况只有两种——厂商安装器硬要求先卸载，或者上游那个把 `settings.json` 写成全零字节的崩溃 bug（`#1505`，0.1.5507 起会从 `.bak` 自愈）。
+
+这一版加了三道保险：
+
+- **每日快照**：启动时如果距上次超过 24 小时，把 `files/` 打包成 `magpie-backup-<时间>.zip`，留在 App 外部目录（更新不碰，卸载才删），保留最近 3 份。
+- **更新前快照**：应用内点"下载并安装"时，先把当前数据同步打一份再交给安装器。
+- **多一份能在卸载后活下来的**：Android 10 及以上，同一份 zip 还会写进 `Download/magpie/`，那是个用户可见目录，卸载也留着。
+
+如果启动时发现 `settings.json` 根本不存在了，会先把最新快照解回去再启动 core。想手动翻备份，去文件管理器的 `Download/magpie/` 看；找回某个供应商配置就是解开 zip 取里面的 `.config/magpie/settings.json`。
 
 ## 切到后台还在服务
 

@@ -28,6 +28,9 @@ public class GatewayService extends Service {
     public void onCreate() {
         super.onCreate();
         startForeground(ID, notification());
+        // the service can be the first thing up after a kill: put the
+        // settings back before the core reads them
+        DataBackup.restoreIfMissing(this);
         Core.startAsync(this);
     }
 

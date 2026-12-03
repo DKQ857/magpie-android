@@ -312,6 +312,10 @@ public final class AppUpdate {
             return;
         }
         try {
+            // the providers and every other setting, copied before anything
+            // replaces this build: an update is meant to keep them, and this
+            // is what makes that true even when it isn't
+            DataBackup.snapshotNow(context, "before " + "update");
             PackageInstaller installer = context.getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                     PackageInstaller.SessionParams.MODE_FULL_INSTALL);
