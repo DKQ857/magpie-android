@@ -78,7 +78,9 @@ go get -tool golang.org/x/mobile/cmd/gobind
 
 ## 体积
 
-- `libgojni.so` 不 strip 时 183 MB，`-ldflags "-s -w"` 之后 43 MB 的 AAR，APK 再压一遍。
+- `libgojni.so` 不 strip 时 183 MB，`-ldflags "-s -w"` 之后 AAR 43 MB（AAR 里这个 .so 是 deflate 过的），而这 105 MB 的 .so 装进 APK 时默认**原样存放**——`useLegacyPackaging false` 意味着 native 库不压缩，直接 mmap。
+- 所以 APK 一开始 105 MB。把 `packaging { jniLibs { useLegacyPackaging true } }`（manifest 里配 `extractNativeLibs="true"`）打开，.so 在包里 deflate，APK 掉到 **42.7 MB**；代价是装完要解出 105 MB 到 `lib/`，占用的存储反而更多。
+- 顺手解决了 Gitee 发行版 100 MB 的附件上限（GitHub 那边是 2 GB，本来不受影响）。
 - 只打 `arm64-v8a`。要给 x86_64 模拟器用：`-target=android/arm64,android/amd64`。
 - AGP 的 `stripDebugSymbols` 对 `libgojni.so` 无能为力（它没有可剥的符号表），打包时原样保留。
 

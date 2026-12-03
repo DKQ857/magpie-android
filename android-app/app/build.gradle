@@ -36,9 +36,12 @@ android {
     }
 
     packaging {
-        // the Go core's .so files come in the AAR and are kept as they are
+        // 105 MB of libgojni.so is stored uncompressed by default; deflating it
+        // takes the APK from ~105 MB to ~44 MB. Costs ~105 MB of app storage
+        // after install (the .so gets extracted), which is the right trade for
+        // a 100 MB per-file upload limit on Gitee releases.
         jniLibs {
-            useLegacyPackaging false
+            useLegacyPackaging true
         }
     }
 }

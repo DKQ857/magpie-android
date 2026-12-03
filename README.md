@@ -2,7 +2,7 @@
 
 把 [magpie](https://github.com/yetone/magpie) 搬到安卓上：**同一个 Go 核心，跑在 App 进程里**——`127.0.0.1:3425` 上的网关，`127.0.0.1:3430` 上的网页界面，用 WebView 打开。
 
-> 这是 magpie 的安卓移植版，基于官方源码 v0.1.5475（MIT）。上游仓库：[yetone/magpie](https://github.com/yetone/magpie)。
+> 这是 magpie 的安卓移植版，基于官方源码 v0.1.5475（MIT）。上游仓库：[yetone/magpie](https://github.com/yetone/magpie)。国内镜像：[gitee.com/authdkq/magpie](https://gitee.com/authdkq/magpie)。
 
 <p align="center">
   <img src="docs/screenshots/providers.png" width="250">
@@ -14,7 +14,10 @@
 
 ## 下载
 
-[Releases](https://github.com/DKQ857/magpie-android/releases) 里有打好的 `magpie-android-0.1.5475-debug.apk`（只含 arm64-v8a，debug 签名，约 100 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装 + 验证指纹/密码，adb 注入的点击过不去。
+- GitHub：[Releases](https://github.com/DKQ857/magpie-android/releases)
+- Gitee（国内）：[Releases](https://gitee.com/authdkq/magpie/releases)
+
+两边都是同一个 `magpie-android-0.1.5475-arm64-v8a-debug.apk`（只含 arm64-v8a，debug 签名，约 43 MB）。侧装时 vivo / 小米这类系统会弹"外部来源应用，需身份验证"，得本人在手机上点一次继续安装再验指纹/密码，adb 注入的点击过不去。
 
 ## 为什么不是"再打一个二进制"
 
