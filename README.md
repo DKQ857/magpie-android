@@ -87,6 +87,14 @@ App 自己会看新版本，**先查 Gitee、查不到才去 GitHub**——国�
 - 路由组、限额、用量统计、会话记录、方案（Profiles）、设置项
 - 隐私脱敏、备份、WebDAV 同步这类纯 Go 的功能
 - **插件（npm / bun 那类）**：APK 里带 Bun 1.4.2，跑在 App 进程里，`bun add` 能真的把包装下来。实测 `@magpie-community/opencode-workbuddy-auth` 9 秒装好，供应商直接出现在列表里
+- **网页登录（Claude、ChatGPT、Kimi 这类订阅）**：登录页交给手机上的浏览器打开，登录完跳回 `127.0.0.1` 的回调，App 里跟着变成已登录
+
+## 关于"登录供应商"
+
+magpie 里有两类东西容易混：
+
+- **要 Key 的**（Anthropic、OpenAI、Gemini、DeepSeek、火山方舟/豆包、硅基流动……）：没有网页登录这一步，去厂商控制台建一个 API Key，粘进「+ 添加供应商」里就行。火山方舟（豆包）还要给 Key 选 Coding Plan / Agent Plan / 按量付费，选错了会按量计费。
+- **要网页登录的**（Claude Pro/Max、ChatGPT 订阅、Kimi、千问这类）：点「登录」会把授权页交出去。0.1.5511 及更早的版本这里什么都没发生——WebView 默认把 `window.open` 吞了，页面只能提示"浏览器拦截了登录页"。0.1.5512 起改成交给系统浏览器打开，回调再回到 App。
 
 ## 不能用的（安卓没有的东西）
 

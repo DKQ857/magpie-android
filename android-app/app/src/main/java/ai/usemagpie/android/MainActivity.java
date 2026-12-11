@@ -5,6 +5,8 @@ package ai.usemagpie.android;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -13,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Message;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -35,6 +38,7 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
 
     private WebView web;
+    private Dialogs chrome;
     private FrameLayout frame;
     private LinearLayout trouble;
     private TextView why;
@@ -61,6 +65,15 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        // The page opens a provider's sign-in page in a new window
+        // (window.open, as magpie web does). Without these a WebView answers
+        // window.open with null, so the sign-in sheet sits there saying the
+        // browser blocked it and nothing ever opens: on a phone that reads as
+        // "signing in doesn't work". onCreateWindow below hands the address to
+        // a real browser, which is also what providers that refuse a WebView
+        // (Google's "disallowed_useragent", most passport pages) want.
+        settings.setSupportMultipleWindows(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setUserAgentString(settings.getUserAgentString()
                 + " magpie-android/" + BuildConfig.VERSION_NAME);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE); // the page is local
@@ -68,7 +81,11 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setBackgroundColor(Color.WHITE);
         web.setWebViewClient(new LocalPage());
-        web.setWebChromeClient(new Dialogs());
+        chrome = new Dialogs();
+        web.setWebChromeClient(chrome);
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true); // chrome://inspect
+        }
         frame.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -228,6 +245,32 @@ public class MainActivity extends Activity {
         return (int) (value * density + 0.5f);
     }
 
+    /**
+     * Hands a link to whatever opens it — the browser for a sign-in page, the
+     * app for weixin:// and the like — or, when the phone has nothing that
+     * will, copies it and says where it went. A link that goes nowhere at all
+     * is what a sign-in looks like when it "isn't supported" on a phone.
+     */
+    private boolean out(Uri uri) {
+        if (uri == null) {
+            return true;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException e) {
+            ClipboardManager clip = getSystemService(ClipboardManager.class);
+            if (clip != null) {
+                clip.setPrimaryClip(ClipData.newPlainText("magpie", uri.toString()));
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("打不开浏览器")
+                    .setMessage("链接已经复制，粘到浏览器地址栏里打开：\n\n" + uri)
+                    .setPositiveButton("好", null)
+                    .show();
+        }
+        return true;
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -254,6 +297,9 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (isFinishing()) {
             ui.removeCallbacksAndMessages(null);
+            if (chrome != null) {
+                chrome.closePopup();
+            }
             if (web != null) {
                 frame.removeView(web);
                 web.destroy();
@@ -295,12 +341,7 @@ public class MainActivity extends Activity {
             if ("magpie".equals(scheme)) {
                 return Core.open(MainActivity.this, uri);
             }
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
-            } catch (ActivityNotFoundException e) {
-                return true; // nothing can open it
-            }
-            return true;
+            return out(uri);
         }
 
         @Override
@@ -313,6 +354,87 @@ public class MainActivity extends Activity {
 
     /** The page asks with alert() and confirm(): a WebView drops them without this. */
     private final class Dialogs extends WebChromeClient {
+
+        /**
+         * window.open, from the page: a provider's sign-in page, or a link the
+         * page sends out. The new window a WebView would make is a bare
+         * WebView with no chrome, no password manager and a user agent most
+         * sign-in pages refuse; a throwaway one catches the address and a real
+         * browser opens it instead. That browser signs in on this phone, and
+         * the provider's redirect to 127.0.0.1:&lt;port&gt;/auth/callback lands
+         * back in the core, which has been listening all along.
+         */
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
+                                      Message resultMsg) {
+            closePopup();
+            final WebView popup = new WebView(MainActivity.this);
+            this.popup = popup;
+            popup.setLayoutParams(new FrameLayout.LayoutParams(1, 1));
+            popup.setVisibility(View.INVISIBLE);
+            frame.addView(popup);
+            popup.setWebViewClient(new WebViewClient() {
+                private boolean hand(String url) {
+                    Uri uri = url == null ? null : Uri.parse(url);
+                    if (uri == null || "about".equals(uri.getScheme())) {
+                        return false;
+                    }
+                    closePopup();
+                    out(uri);
+                    return true;
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                    return hand(request.getUrl().toString());
+                }
+
+                @SuppressWarnings("deprecation")
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                    return hand(url);
+                }
+
+                @Override
+                public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                    // a popup that began loading before its first URL was
+                    // offered to shouldOverrideUrlLoading
+                    if (url != null && (url.startsWith("http://") || url.startsWith("https://"))
+                            && !url.startsWith("http://127.0.0.1")
+                            && !url.startsWith("http://localhost")) {
+                        v.stopLoading();
+                        hand(url);
+                    }
+                }
+            });
+            WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+            transport.setWebView(popup);
+            resultMsg.sendToTarget();
+            // a window.open that never names a page would leave an invisible
+            // WebView behind; nothing is ever shown from it
+            ui.postDelayed(this::closePopup, 5000);
+            return true;
+        }
+
+        private WebView popup;
+
+        void closePopup() {
+            final WebView gone = popup;
+            popup = null;
+            if (gone == null) {
+                return;
+            }
+            ui.post(() -> {
+                try {
+                    frame.removeView(gone);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    gone.destroy();
+                } catch (Throwable ignored) {
+                }
+            });
+        }
 
         @Override
         public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
